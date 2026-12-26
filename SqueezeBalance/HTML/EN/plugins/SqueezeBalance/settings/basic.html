@@ -1,0 +1,25 @@
+[% PROCESS settings/header.html %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_DEFAULT_ENABLED" desc="PLUGIN_SQUEEZEBALANCE_DEFAULT_ENABLED_DESC" %]
+	<input type="hidden" name="pref_defaultEnabled" value="0" />
+	<input type="checkbox" class="stdedit" name="pref_defaultEnabled" id="pref_defaultEnabled" value="1" [% IF prefs.pref_defaultEnabled %]checked="checked"[% END %] />
+	<label for="pref_defaultEnabled">[% "PLUGIN_SQUEEZEBALANCE_ENABLE" | string | html %]</label>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_DEFAULT_CURVE" desc="PLUGIN_SQUEEZEBALANCE_DEFAULT_CURVE_DESC" %]
+	<select class="stdedit" name="pref_defaultCurve" id="pref_defaultCurve">
+		<option value="logarithmic" [% IF prefs.pref_defaultCurve == 'logarithmic' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_CURVE_LOG" | string | html %]</option>
+		<option value="constant_power" [% IF prefs.pref_defaultCurve == 'constant_power' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_CURVE_CP" | string | html %]</option>
+		<option value="linear" [% IF prefs.pref_defaultCurve == 'linear' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_CURVE_LINEAR" | string | html %]</option>
+	</select>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_DEFAULT_MAX_DB" desc="PLUGIN_SQUEEZEBALANCE_DEFAULT_MAX_DB_DESC" %]
+	<input type="text" class="stdedit" name="pref_defaultMaxDb" id="pref_defaultMaxDb" value="[% prefs.pref_defaultMaxDb | html %]" size="5" /> dB (6–96)
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_DEFAULT_STEP" desc="PLUGIN_SQUEEZEBALANCE_DEFAULT_STEP_DESC" %]
+	<input type="text" class="stdedit" name="pref_defaultStep" id="pref_defaultStep" value="[% prefs.pref_defaultStep | html %]" size="5" /> (1–25)
+[% END %]
+
+[% PROCESS settings/footer.html %]

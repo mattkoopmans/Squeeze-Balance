@@ -1,0 +1,113 @@
+PLUGIN_SQUEEZEBALANCE
+	EN	Squeeze-Balance
+
+PLUGIN_SQUEEZEBALANCE_DESC
+	EN	Fine-grained per-player left/right stereo balance control (-100 to +100) with selectable attenuation curves, channel mute testing, Material Skin & Jive slider menus, and CLI/JSON-RPC API.
+
+PLUGIN_SQUEEZEBALANCE_ENABLE
+	EN	Enabled
+
+PLUGIN_SQUEEZEBALANCE_ENABLED
+	EN	Squeeze-Balance
+
+PLUGIN_SQUEEZEBALANCE_ENABLED_DESC
+	EN	Enable left/right stereo balance control for this player.
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_ENABLED
+	EN	Enable for new players
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_ENABLED_DESC
+	EN	Default enabled state for newly connected players.
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_CURVE
+	EN	Default attenuation curve
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_CURVE_DESC
+	EN	Default balance taper used for newly connected players.
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_MAX_DB
+	EN	Default max attenuation (dB)
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_MAX_DB_DESC
+	EN	Maximum attenuation applied to the opposite channel in logarithmic mode (default 36 dB). Full mute still occurs at -100 and +100.
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_STEP
+	EN	Menu slider step size
+
+PLUGIN_SQUEEZEBALANCE_DEFAULT_STEP_DESC
+	EN	Step size used by the Material Skin / Jive balance slider and shift actions (1–25).
+
+PLUGIN_SQUEEZEBALANCE_BALANCE
+	EN	Balance
+
+PLUGIN_SQUEEZEBALANCE_BALANCE_DESC
+	EN	Adjust stereo balance from -100 (Full Left) through 0 (Center) to +100 (Full Right). The louder channel remains at 0.0 dB to prevent clipping.
+
+PLUGIN_SQUEEZEBALANCE_CENTER
+	EN	Center (0)
+
+PLUGIN_SQUEEZEBALANCE_FULL_LEFT
+	EN	Full L
+
+PLUGIN_SQUEEZEBALANCE_FULL_RIGHT
+	EN	Full R
+
+PLUGIN_SQUEEZEBALANCE_SHIFT_LEFT
+	EN	Shift Left
+
+PLUGIN_SQUEEZEBALANCE_SHIFT_RIGHT
+	EN	Shift Right
+
+PLUGIN_SQUEEZEBALANCE_LIVE_PREVIEW
+	EN	Live preview while adjusting
+
+PLUGIN_SQUEEZEBALANCE_CURVE
+	EN	Attenuation curve
+
+PLUGIN_SQUEEZEBALANCE_CURVE_DESC
+	EN	Select how the opposite channel is attenuated as balance moves away from center.
+
+PLUGIN_SQUEEZEBALANCE_CURVE_LOG
+	EN	Logarithmic (dB-linear)
+
+PLUGIN_SQUEEZEBALANCE_CURVE_CP
+	EN	Constant power (cosine)
+
+PLUGIN_SQUEEZEBALANCE_CURVE_LINEAR
+	EN	Linear amplitude
+
+PLUGIN_SQUEEZEBALANCE_MAX_DB
+	EN	Max attenuation (dB)
+
+PLUGIN_SQUEEZEBALANCE_MAX_DB_DESC
+	EN	Attenuation reached just before full mute when using the logarithmic curve (6–96 dB).
+
+PLUGIN_SQUEEZEBALANCE_MUTE_CHANNEL
+	EN	Channel mute test
+
+PLUGIN_SQUEEZEBALANCE_MUTE_CHANNEL_DESC
+	EN	Temporarily mute either the left or right channel to verify speaker wiring or channel balance.
+
+PLUGIN_SQUEEZEBALANCE_MUTE_NONE
+	EN	Both channels active
+
+PLUGIN_SQUEEZEBALANCE_MUTE_LEFT
+	EN	Mute left channel
+
+PLUGIN_SQUEEZEBALANCE_MUTE_RIGHT
+	EN	Mute right channel
+
+PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED
+	EN	Fixed volume override
+
+PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED_DESC
+	EN	When digital volume control is disabled (Fixed 100% output), leave audio bit-perfect by default. Enable this to let Squeeze-Balance attenuate one channel anyway while keeping the dominant channel at 0.0 dB.
+
+PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED_LABEL
+	EN	Allow balance adjustment in Fixed Volume mode
+
+PLUGIN_SQUEEZEBALANCE_FIXED_VOL_WARN
+	EN	This player is set to Fixed Volume (digital volume control disabled). Balance adjustments are paused to preserve bit-perfect output unless "Allow balance adjustment in Fixed Volume mode" is enabled below.
+
+PLUGIN_SQUEEZEBALANCE_UNSUPPORTED
+	EN	This player type does not support SlimProto per-channel audg balance control (supported: Squeezelite, Squeezebox2/3/Classic, Transporter, Receiver, SqueezePlay/Touch/Radio, and SqueezeSlave; Boom is excluded).

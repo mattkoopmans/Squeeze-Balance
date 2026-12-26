@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<extensions>
+  <details>
+    <title lang="EN">Squeeze-Balance</title>
+  </details>
+  <plugins>
+    <plugin name="SqueezeBalance" version="1.0.0" minTarget="7.9" maxTarget="*">
+      <title lang="EN">Squeeze-Balance</title>
+      <desc lang="EN">Fine-grained per-player left/right stereo balance control (-100 to +100) for Lyrion Music Server with selectable attenuation curves, channel mute testing, Material Skin &amp; Jive sliders, and CLI/JSON-RPC API.</desc>
+      <url>https://github.com/mattkoopmans/Squeeze-Balance/releases/download/v1.0.0/SqueezeBalance-1.0.0.zip</url>
+      <sha>0000000000000000000000000000000000000000</sha>
+      <creator>mattkoopmans</creator>
+      <link>https://github.com/mattkoopmans/Squeeze-Balance</link>
+    </plugin>
+  </plugins>
+</extensions>

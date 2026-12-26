@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install zip and unzip
+        run: sudo apt-get update && sudo apt-get install -y zip unzip
+
+      - name: Syntax check pure-Perl balance module
+        run: perl -I SqueezeBalance -c SqueezeBalance/Balance.pm
+
+      - name: Run test suite
+        run: prove -lv t/
+
+      - name: Verify plugin ZIP packaging
+        run: |
+          bash scripts/package.sh
+          unzip -l dist/SqueezeBalance-*.zip

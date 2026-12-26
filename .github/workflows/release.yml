@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install zip and unzip
+        run: sudo apt-get update && sudo apt-get install -y zip unzip
+
+      - name: Run test suite
+        run: prove -lv t/
+
+      - name: Package plugin ZIP
+        id: pkg
+        run: |
+          bash scripts/package.sh
+          ZIP_FILE="$(ls dist/SqueezeBalance-*.zip | head -n 1)"
+          SHA1="$(sha1sum "$ZIP_FILE" | awk '{print $1}')"
+          echo "zip_file=${ZIP_FILE}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=$(basename "$ZIP_FILE")" >> "$GITHUB_OUTPUT"
+          echo "sha1=${SHA1}" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "${{ steps.pkg.outputs.zip_file }}" \
+            --title "Squeeze-Balance ${GITHUB_REF_NAME}" \
+            --notes "Release \`${{ steps.pkg.outputs.zip_name }}\` for Lyrion Music Server.
+
+          - **SHA-1:** \`${{ steps.pkg.outputs.sha1 }}\`
+          - **Repository URL:** \`https://raw.githubusercontent.com/mattkoopmans/Squeeze-Balance/main/repo.xml\`"

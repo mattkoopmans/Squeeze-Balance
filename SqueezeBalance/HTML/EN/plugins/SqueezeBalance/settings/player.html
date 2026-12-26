@@ -1,0 +1,242 @@
+[% PROCESS settings/header.html %]
+
+<style type="text/css">
+	.sb-banner {
+		padding: 8px 12px;
+		margin: 8px 0 12px 0;
+		border: 1px solid #d4a72c;
+		background: #fff8c5;
+		color: #4d2d00;
+		border-radius: 4px;
+	}
+	.sb-slider-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		max-width: 560px;
+		margin: 4px 0 8px 0;
+	}
+	.sb-slider-row input[type="range"] {
+		flex: 1 1 auto;
+		min-width: 180px;
+	}
+	.sb-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 6px 0;
+	}
+	.sb-readout {
+		font-family: monospace;
+		margin: 4px 0;
+	}
+</style>
+
+[% IF !sb_supported %]
+	<div class="sb-banner">[% "PLUGIN_SQUEEZEBALANCE_UNSUPPORTED" | string | html %]</div>
+[% ELSIF sb_fixed_volume && !prefs.pref_allowFixedVolume %]
+	<div class="sb-banner">[% "PLUGIN_SQUEEZEBALANCE_FIXED_VOL_WARN" | string | html %]</div>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_ENABLED" desc="PLUGIN_SQUEEZEBALANCE_ENABLED_DESC" %]
+	<input type="hidden" name="pref_enabled" value="0" />
+	<input type="checkbox" class="stdedit" name="pref_enabled" id="pref_enabled" value="1" [% IF prefs.pref_enabled %]checked="checked"[% END %] />
+	<label for="pref_enabled">[% "PLUGIN_SQUEEZEBALANCE_ENABLE" | string | html %]</label>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_BALANCE" desc="PLUGIN_SQUEEZEBALANCE_BALANCE_DESC" %]
+	<div class="sb-slider-row">
+		<span>L</span>
+		<input type="range" id="sb_range" min="-100" max="100" step="1" value="[% prefs.pref_balance | html %]" />
+		<span>R</span>
+		<input type="number" class="stdedit" name="pref_balance" id="pref_balance" min="-100" max="100" step="1" value="[% prefs.pref_balance | html %]" size="5" />
+	</div>
+	<div class="sb-readout">
+		<strong id="sb_label">[% sb_state.label | html %]</strong>
+		&mdash;
+		L: <span id="sb_left_db">[% sb_state.left_db | html %]</span> (<span id="sb_left_pct">[% sb_state.left_pct | html %]</span>%)
+		/
+		R: <span id="sb_right_db">[% sb_state.right_db | html %]</span> (<span id="sb_right_pct">[% sb_state.right_pct | html %]</span>%)
+	</div>
+	<div class="sb-buttons">
+		<button type="button" class="stdclick" data-sb-set="-100">[% "PLUGIN_SQUEEZEBALANCE_FULL_LEFT" | string | html %]</button>
+		<button type="button" class="stdclick" data-sb-nudge="-10">-10</button>
+		<button type="button" class="stdclick" data-sb-nudge="-1">-1</button>
+		<button type="button" class="stdclick" data-sb-set="0">[% "PLUGIN_SQUEEZEBALANCE_CENTER" | string | html %]</button>
+		<button type="button" class="stdclick" data-sb-nudge="1">+1</button>
+		<button type="button" class="stdclick" data-sb-nudge="10">+10</button>
+		<button type="button" class="stdclick" data-sb-set="100">[% "PLUGIN_SQUEEZEBALANCE_FULL_RIGHT" | string | html %]</button>
+	</div>
+	<label style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;">
+		<input type="checkbox" id="sb_live_preview" checked="checked" />
+		[% "PLUGIN_SQUEEZEBALANCE_LIVE_PREVIEW" | string | html %]
+	</label>
+	<span id="sb_live_status" style="margin-left:8px;font-size:0.9em;color:#666;"></span>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_CURVE" desc="PLUGIN_SQUEEZEBALANCE_CURVE_DESC" %]
+	<select class="stdedit" name="pref_curve" id="pref_curve">
+		<option value="logarithmic" [% IF prefs.pref_curve == 'logarithmic' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_CURVE_LOG" | string | html %]</option>
+		<option value="constant_power" [% IF prefs.pref_curve == 'constant_power' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_CURVE_CP" | string | html %]</option>
+		<option value="linear" [% IF prefs.pref_curve == 'linear' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_CURVE_LINEAR" | string | html %]</option>
+	</select>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_MAX_DB" desc="PLUGIN_SQUEEZEBALANCE_MAX_DB_DESC" %]
+	<input type="text" class="stdedit" name="pref_maxDb" id="pref_maxDb" value="[% prefs.pref_maxDb | html %]" size="5" /> dB (6–96)
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_MUTE_CHANNEL" desc="PLUGIN_SQUEEZEBALANCE_MUTE_CHANNEL_DESC" %]
+	<select class="stdedit" name="pref_muteChannel" id="pref_muteChannel">
+		<option value="none" [% IF prefs.pref_muteChannel == 'none' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_MUTE_NONE" | string | html %]</option>
+		<option value="left" [% IF prefs.pref_muteChannel == 'left' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_MUTE_LEFT" | string | html %]</option>
+		<option value="right" [% IF prefs.pref_muteChannel == 'right' %]selected="selected"[% END %]>[% "PLUGIN_SQUEEZEBALANCE_MUTE_RIGHT" | string | html %]</option>
+	</select>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED" desc="PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED_DESC" %]
+	<input type="hidden" name="pref_allowFixedVolume" value="0" />
+	<input type="checkbox" class="stdedit" name="pref_allowFixedVolume" id="pref_allowFixedVolume" value="1" [% IF prefs.pref_allowFixedVolume %]checked="checked"[% END %] />
+	<label for="pref_allowFixedVolume">[% "PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED_LABEL" | string | html %]</label>
+[% END %]
+
+<script type="text/javascript">
+(function() {
+	var playerId = "[% playerid | html %]";
+	var supported = [% sb_supported ? 'true' : 'false' %];
+	var rangeEl = document.getElementById('sb_range');
+	var numEl = document.getElementById('pref_balance');
+	var curveEl = document.getElementById('pref_curve');
+	var maxDbEl = document.getElementById('pref_maxDb');
+	var muteEl = document.getElementById('pref_muteChannel');
+	var liveEl = document.getElementById('sb_live_preview');
+	var statusEl = document.getElementById('sb_live_status');
+	var labelEl = document.getElementById('sb_label');
+	var leftDbEl = document.getElementById('sb_left_db');
+	var rightDbEl = document.getElementById('sb_right_db');
+	var leftPctEl = document.getElementById('sb_left_pct');
+	var rightPctEl = document.getElementById('sb_right_pct');
+	var timer = null;
+
+	function clampBalance(v) {
+		var n = parseInt(v, 10);
+		if (isNaN(n)) return 0;
+		if (n < -100) return -100;
+		if (n > 100) return 100;
+		return n;
+	}
+
+	function clampMaxDb(v) {
+		var n = parseFloat(v);
+		if (isNaN(n)) return 36;
+		if (n < 6) return 6;
+		if (n > 96) return 96;
+		return n;
+	}
+
+	function computeMultipliers(bal, curve, maxDb, mute) {
+		var t = Math.abs(bal) / 100.0;
+		var atten;
+		if (t <= 0) atten = 1.0;
+		else if (t >= 1) atten = 0.0;
+		else if (curve === 'linear') atten = 1.0 - t;
+		else if (curve === 'constant_power') atten = Math.max(0, Math.cos((Math.PI / 2.0) * t));
+		else atten = Math.pow(10, (-maxDb * t) / 20.0);
+
+		var l = bal > 0 ? atten : 1.0;
+		var r = bal < 0 ? atten : 1.0;
+		if (mute === 'left') l = 0.0;
+		else if (mute === 'right') r = 0.0;
+		return [l, r];
+	}
+
+	function fmtDb(m) {
+		if (m >= 1.0) return '0.0 dB';
+		if (m <= 0.0) return '-inf dB';
+		var s = (20.0 * Math.log(m) / Math.LN10).toFixed(1) + ' dB';
+		return s === '-0.0 dB' ? '0.0 dB' : s;
+	}
+
+	function fmtLabel(bal, mute) {
+		var lbl;
+		if (bal === 0) lbl = 'Center (0)';
+		else if (bal === -100) lbl = 'Full Left (-100)';
+		else if (bal === 100) lbl = 'Full Right (+100)';
+		else if (bal < 0) lbl = 'L ' + Math.abs(bal);
+		else lbl = 'R ' + bal;
+		if (mute === 'left') lbl += ' [Left Muted]';
+		else if (mute === 'right') lbl += ' [Right Muted]';
+		return lbl;
+	}
+
+	function updateReadout(bal) {
+		var curve = curveEl ? curveEl.value : 'logarithmic';
+		var maxDb = clampMaxDb(maxDbEl ? maxDbEl.value : 36);
+		var mute = muteEl ? muteEl.value : 'none';
+		var mult = computeMultipliers(bal, curve, maxDb, mute);
+		if (labelEl) labelEl.textContent = fmtLabel(bal, mute);
+		if (leftDbEl) leftDbEl.textContent = fmtDb(mult[0]);
+		if (rightDbEl) rightDbEl.textContent = fmtDb(mult[1]);
+		if (leftPctEl) leftPctEl.textContent = String(Math.round(mult[0] * 100));
+		if (rightPctEl) rightPctEl.textContent = String(Math.round(mult[1] * 100));
+	}
+
+	function sendLive(bal) {
+		if (!supported || !playerId || !liveEl || !liveEl.checked || !window.fetch) return;
+		if (timer) clearTimeout(timer);
+		timer = setTimeout(function() {
+			var payload = {
+				id: 1,
+				method: 'slim.request',
+				params: [playerId, ['squeezebalance', 'balance', String(bal)]]
+			};
+			fetch('/jsonrpc.js', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload)
+			}).then(function(resp) {
+				if (statusEl) statusEl.textContent = resp.ok ? '' : 'Preview failed';
+			}).catch(function() {
+				if (statusEl) statusEl.textContent = 'Preview unavailable';
+			});
+		}, 60);
+	}
+
+	function setBalance(val, live) {
+		var bal = clampBalance(val);
+		if (rangeEl) rangeEl.value = String(bal);
+		if (numEl) numEl.value = String(bal);
+		updateReadout(bal);
+		if (live) sendLive(bal);
+	}
+
+	if (rangeEl) {
+		rangeEl.addEventListener('input', function() { setBalance(rangeEl.value, true); });
+		rangeEl.addEventListener('change', function() { setBalance(rangeEl.value, true); });
+	}
+	if (numEl) {
+		numEl.addEventListener('input', function() { setBalance(numEl.value, true); });
+		numEl.addEventListener('change', function() { setBalance(numEl.value, true); });
+	}
+	if (curveEl) curveEl.addEventListener('change', function() { updateReadout(clampBalance(numEl.value)); });
+	if (maxDbEl) maxDbEl.addEventListener('input', function() { updateReadout(clampBalance(numEl.value)); });
+	if (muteEl) muteEl.addEventListener('change', function() { updateReadout(clampBalance(numEl.value)); });
+
+	var buttons = document.querySelectorAll('[data-sb-set],[data-sb-nudge]');
+	for (var i = 0; i < buttons.length; i++) {
+		buttons[i].addEventListener('click', function() {
+			var setAttr = this.getAttribute('data-sb-set');
+			var nudgeAttr = this.getAttribute('data-sb-nudge');
+			if (setAttr !== null) {
+				setBalance(setAttr, true);
+			} else if (nudgeAttr !== null) {
+				setBalance(clampBalance(numEl.value) + parseInt(nudgeAttr, 10), true);
+			}
+		});
+	}
+
+	updateReadout(clampBalance(numEl ? numEl.value : 0));
+})();
+</script>
+
+[% PROCESS settings/footer.html %]
