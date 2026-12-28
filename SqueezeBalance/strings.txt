@@ -111,3 +111,10 @@ PLUGIN_SQUEEZEBALANCE_FIXED_VOL_WARN
 
 PLUGIN_SQUEEZEBALANCE_UNSUPPORTED
 	EN	This player type does not support SlimProto per-channel audg balance control (supported: Squeezelite, Squeezebox2/3/Classic, Transporter, Receiver, SqueezePlay/Touch/Radio, and SqueezeSlave; Boom is excluded).
+
+PLUGIN_SQUEEZEBALANCE_BRIDGE_WARN
+	EN	This player appears to be a bridge device (UPnP, AirPlay/RAOP, or Chromecast bridge). These bridges report as Squeezelite to LMS but typically ignore per-channel left/right gain in SlimProto audg frames, so stereo balance adjustments will not be audible.
+
+PLUGIN_SQUEEZEBALANCE_DIAGNOSTICS
+	EN	Diagnostics
+

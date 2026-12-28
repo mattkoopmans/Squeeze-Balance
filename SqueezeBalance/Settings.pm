@@ -31,4 +31,12 @@ sub prefs {
 	return ($prefs, qw(defaultEnabled defaultCurve defaultMaxDb defaultStep));
 }
 
+sub handler {
+	my ($class, $client, $paramRef) = @_;
+	if ($paramRef->{'saveSettings'}) {
+		$paramRef->{'pref_defaultEnabled'} = Plugins::SqueezeBalance::Plugin::_as_bool($paramRef->{'pref_defaultEnabled'});
+	}
+	return $class->SUPER::handler($client, $paramRef);
+}
+
 1;

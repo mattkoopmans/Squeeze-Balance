@@ -35,6 +35,15 @@ sub prefs {
 	return ($prefs->client($client), qw(enabled balance curve maxDb muteChannel allowFixedVolume));
 }
 
+sub handler {
+	my ($class, $client, $paramRef) = @_;
+	if ($paramRef->{'saveSettings'}) {
+		$paramRef->{'pref_enabled'}          = Plugins::SqueezeBalance::Plugin::_as_bool($paramRef->{'pref_enabled'});
+		$paramRef->{'pref_allowFixedVolume'} = Plugins::SqueezeBalance::Plugin::_as_bool($paramRef->{'pref_allowFixedVolume'});
+	}
+	return $class->SUPER::handler($client, $paramRef);
+}
+
 sub beforeRender {
 	my ($class, $paramRef, $client) = @_;
 	return unless $client;
@@ -42,8 +51,11 @@ sub beforeRender {
 	my $state = Plugins::SqueezeBalance::Plugin::getClientState($client);
 	$paramRef->{'sb_state'}        = $state;
 	$paramRef->{'sb_supported'}    = $state->{supported};
+	$paramRef->{'sb_bridge_player'} = $state->{bridge_player};
 	$paramRef->{'sb_fixed_volume'} = $state->{digital_volume_control} ? 0 : 1;
 	$paramRef->{'sb_step'}         = Plugins::SqueezeBalance::Plugin::getSliderStep();
+	$paramRef->{'prefs'}->{'pref_enabled'}          = Plugins::SqueezeBalance::Plugin::_as_bool($paramRef->{'prefs'}->{'pref_enabled'});
+	$paramRef->{'prefs'}->{'pref_allowFixedVolume'} = Plugins::SqueezeBalance::Plugin::_as_bool($paramRef->{'prefs'}->{'pref_allowFixedVolume'});
 }
 
 1;

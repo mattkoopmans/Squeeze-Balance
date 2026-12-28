@@ -52,7 +52,16 @@ my $log = Slim::Utils::Log->addLogCategory({
 
 my $ORIG_SEND_FRAME;
 my %IN_APPLY;
+my %LAST_AUDG;
 my $INITIALIZED = 0;
+
+sub _as_bool {
+	my ($val) = @_;
+	if (ref($val) eq 'ARRAY') {
+		return (grep { $_ } @$val) ? 1 : 0;
+	}
+	return $val ? 1 : 0;
+}
 
 sub getDisplayName {
 	return 'PLUGIN_SQUEEZEBALANCE';
@@ -70,19 +79,24 @@ sub initPlugin {
 		defaultStep    => DEFAULT_STEP,
 	});
 
+	if (ref($prefs->get('defaultEnabled')) eq 'ARRAY') {
+		$prefs->set('defaultEnabled', _as_bool($prefs->get('defaultEnabled')));
+	}
+
 	$prefs->setValidate({ validator => 'numlimit', low => MIN_MAX_DB, high => MAX_MAX_DB }, 'defaultMaxDb');
 	$prefs->setValidate({ validator => 'intlimit', low => 1, high => 25 }, 'defaultStep');
 	$prefs->setValidate({ validator => 'intlimit', low => MIN_BALANCE, high => MAX_BALANCE }, 'balance');
 	$prefs->setValidate({ validator => 'numlimit', low => MIN_MAX_DB, high => MAX_MAX_DB }, 'maxDb');
 
+	# LMS calls custom validators as ($prefname, $newValue, $params, $oldValue, $client)
 	$prefs->setValidate(sub {
-		my ($val) = @_;
-		return defined $val && $val =~ /^(?:logarithmic|constant_power|linear)$/i ? 1 : 0;
+		my ($pref, $val) = @_;
+		return defined $val && !ref($val) && $val =~ /^(?:logarithmic|constant_power|linear)$/i ? 1 : 0;
 	}, 'defaultCurve', 'curve');
 
 	$prefs->setValidate(sub {
-		my ($val) = @_;
-		return defined $val && $val =~ /^(?:none|left|right)$/i ? 1 : 0;
+		my ($pref, $val) = @_;
+		return defined $val && !ref($val) && $val =~ /^(?:none|left|right)$/i ? 1 : 0;
 	}, 'muteChannel');
 
 	$prefs->setChange(
@@ -110,6 +124,7 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch(['squeezebalance', 'mutechannel', '?'],     [1, 1, 0, \&cmdMuteChannel]);
 	Slim::Control::Request::addDispatch(['squeezebalance', 'nudge', '_delta'],      [1, 0, 0, \&cmdNudge]);
 	Slim::Control::Request::addDispatch(['squeezebalance', 'menu', '_index', '_quantity'], [1, 1, 1, \&jiveMenu]);
+	Slim::Control::Request::addDispatch(['squeezebalance', 'changed', '_balance'],  [1, 0, 0, undef]);
 
 	# Standard LMS mixer namespace alias
 	Slim::Control::Request::addDispatch(['mixer', 'balance', '_newvalue'], [1, 0, 1, \&cmdBalance]);
@@ -163,6 +178,7 @@ sub shutdownPlugin {
 
 	_restoreSendFrameHook();
 	Slim::Control::Request::unsubscribe(\&_onClientEvent);
+	%LAST_AUDG = ();
 	$INITIALIZED = 0;
 
 	if (my $super = Slim::Plugin::Base->can('shutdownPlugin')) {
@@ -187,15 +203,39 @@ sub _installSendFrameHook {
 			&& isPlayerSupported($client)
 		) {
 			my $cprefs = initClientPrefs($client);
+			my $orig_data = $$dataRef;
 			my $rewritten = rewrite_audg_frame(
-				$$dataRef,
-				enabled            => $cprefs->get('enabled') ? 1 : 0,
+				$orig_data,
+				enabled            => _as_bool($cprefs->get('enabled')),
 				balance            => $cprefs->get('balance'),
 				curve              => $cprefs->get('curve'),
 				max_db             => $cprefs->get('maxDb'),
 				mute_channel       => $cprefs->get('muteChannel'),
-				allow_fixed_volume => $cprefs->get('allowFixedVolume') ? 1 : 0,
+				allow_fixed_volume => _as_bool($cprefs->get('allowFixedVolume')),
 			);
+
+			if (length($orig_data) >= 18) {
+				my $id = eval { $client->id } || "$client";
+				my (undef, undef, $raw_dvc, undef, $raw_new_l, $raw_new_r) = unpack('NNCCNN', $orig_data);
+				my (undef, undef, $out_dvc, undef, $out_new_l, $out_new_r) = unpack('NNCCNN', $rewritten);
+				my $modified = ($rewritten ne $orig_data) ? 1 : 0;
+
+				$LAST_AUDG{$id} = {
+					raw_dvc   => $raw_dvc,
+					out_dvc   => $out_dvc,
+					raw_new_l => $raw_new_l,
+					raw_new_r => $raw_new_r,
+					out_new_l => $out_new_l,
+					out_new_r => $out_new_r,
+					modified  => $modified,
+				};
+
+				$log->is_debug && $log->debug(sprintf(
+					'audg %s: dvc %d->%d gainL %u->%u gainR %u->%u (modified=%d)',
+					$id, $raw_dvc, $out_dvc, $raw_new_l, $out_new_l, $raw_new_r, $out_new_r, $modified,
+				));
+			}
+
 			$dataRef = \$rewritten;
 		}
 
@@ -222,18 +262,33 @@ sub isPlayerSupported {
 	return 1;
 }
 
+sub isBridgePlayer {
+	my ($client) = @_;
+	return 0 unless blessed($client) && $client->can('modelName');
+
+	my $model_name = $client->modelName() || '';
+	return $model_name =~ /(?:UPnPBridge|RaopBridge|CastBridge|Squeeze2upnp|Squeeze2raop|Squeeze2cast)/i ? 1 : 0;
+}
+
 sub initClientPrefs {
 	my ($client) = @_;
 	my $cprefs = $prefs->client($client);
 
 	$cprefs->init({
-		enabled          => $prefs->get('defaultEnabled') ? 1 : 0,
+		enabled          => _as_bool($prefs->get('defaultEnabled')),
 		balance          => 0,
 		curve            => normalize_curve($prefs->get('defaultCurve')),
 		maxDb            => normalize_max_db($prefs->get('defaultMaxDb')),
 		muteChannel      => 'none',
 		allowFixedVolume => 0,
 	});
+
+	for my $bool_pref (qw(enabled allowFixedVolume)) {
+		my $val = $cprefs->get($bool_pref);
+		if (ref($val) eq 'ARRAY') {
+			$cprefs->set($bool_pref, _as_bool($val));
+		}
+	}
 
 	return $cprefs;
 }
@@ -251,14 +306,15 @@ sub getClientState {
 	my ($client) = @_;
 
 	my $supported = isPlayerSupported($client);
+	my $bridge    = isBridgePlayer($client);
 	my $cprefs    = $client ? initClientPrefs($client) : undef;
 
-	my $enabled            = $cprefs ? ($cprefs->get('enabled') ? 1 : 0) : 0;
+	my $enabled            = $cprefs ? _as_bool($cprefs->get('enabled')) : 0;
 	my $balance            = $cprefs ? clamp_balance($cprefs->get('balance')) : 0;
 	my $curve              = $cprefs ? normalize_curve($cprefs->get('curve')) : DEFAULT_CURVE;
 	my $max_db             = $cprefs ? normalize_max_db($cprefs->get('maxDb')) : DEFAULT_MAX_DB;
 	my $mute_channel       = $cprefs ? normalize_mute_channel($cprefs->get('muteChannel')) : 'none';
-	my $allow_fixed_volume = $cprefs ? ($cprefs->get('allowFixedVolume') ? 1 : 0) : 0;
+	my $allow_fixed_volume = $cprefs ? _as_bool($cprefs->get('allowFixedVolume')) : 0;
 
 	my $dvc = 1;
 	if ($client) {
@@ -277,6 +333,23 @@ sub getClientState {
 
 	my $left_db_num  = multiplier_to_db($mult_l);
 	my $right_db_num = multiplier_to_db($mult_r);
+
+	my $player_model      = ($client && $client->can('model'))     ? ($client->model() || '')     : '';
+	my $player_model_name = ($client && $client->can('modelName')) ? ($client->modelName() || '') : '';
+	my $player_class      = blessed($client) || '';
+
+	my $id        = $client ? (eval { $client->id } || "$client") : '';
+	my $last_audg = 'none';
+	if ($id && exists $LAST_AUDG{$id}) {
+		my $la = $LAST_AUDG{$id};
+		$last_audg = sprintf(
+			'dvc=%d gainL=%u gainR=%u%s',
+			$la->{out_dvc},
+			$la->{out_new_l},
+			$la->{out_new_r},
+			$la->{modified} ? ' (modified)' : ' (passthrough)',
+		);
+	}
 
 	return {
 		supported              => $supported,
@@ -297,6 +370,11 @@ sub getClientState {
 		right_db_num           => $right_db_num,
 		label                  => format_balance_label($balance, $mute_channel),
 		active                 => $active,
+		player_model           => $player_model,
+		player_model_name      => $player_model_name,
+		player_class           => $player_class,
+		bridge_player          => $bridge,
+		last_audg              => $last_audg,
 	};
 }
 
@@ -376,7 +454,12 @@ sub cmdBalance {
 		return;
 	}
 
-	$cprefs->set('balance', $new_val);
+	my (undef, $ok) = $cprefs->set('balance', $new_val);
+	if (!$ok) {
+		$log->error("Failed to save balance '$new_val'");
+		$request->setStatusBadParams();
+		return;
+	}
 	applyBalance($client);
 
 	$request->addResult('_balance', $new_val);
@@ -395,6 +478,7 @@ sub cmdSlider {
 	$raw = $request->getParam('value')   unless defined $raw;
 	$raw = $request->getParam('balance') unless defined $raw;
 	$raw = $request->getParam('_value')  unless defined $raw;
+	$raw = $request->getParam('_p2')     unless defined $raw;
 	$raw = $request->getRequest(2)       unless defined $raw;
 
 	my $cprefs  = initClientPrefs($client);
@@ -406,7 +490,12 @@ sub cmdSlider {
 		return;
 	}
 
-	$cprefs->set('balance', $new_val);
+	my (undef, $ok) = $cprefs->set('balance', $new_val);
+	if (!$ok) {
+		$log->error("Failed to save balance '$new_val'");
+		$request->setStatusBadParams();
+		return;
+	}
 	applyBalance($client);
 
 	$request->addResult('_balance', $new_val);
@@ -426,6 +515,7 @@ sub cmdStatus {
 		supported enabled balance curve max_db mute_channel
 		allow_fixed_volume digital_volume_control left_gain right_gain
 		left_pct right_pct left_db right_db label active
+		player_model player_model_name player_class bridge_player last_audg
 	)) {
 		$request->addResult($k, $state->{$k});
 	}
@@ -442,8 +532,13 @@ sub cmdReset {
 	}
 
 	my $cprefs = initClientPrefs($client);
-	$cprefs->set('balance', 0);
-	$cprefs->set('muteChannel', 'none');
+	my (undef, $ok_bal)  = $cprefs->set('balance', 0);
+	my (undef, $ok_mute) = $cprefs->set('muteChannel', 'none');
+	if (!$ok_bal || !$ok_mute) {
+		$log->error('Failed to reset balance/muteChannel prefs');
+		$request->setStatusBadParams();
+		return;
+	}
 	applyBalance($client);
 
 	$request->addResult('_balance', 0);
@@ -479,7 +574,12 @@ sub cmdCurve {
 	}
 
 	my $curve = lc($raw);
-	$cprefs->set('curve', $curve);
+	my (undef, $ok) = $cprefs->set('curve', $curve);
+	if (!$ok) {
+		$log->error("Failed to save curve '$curve'");
+		$request->setStatusBadParams();
+		return;
+	}
 	applyBalance($client);
 
 	$request->addResult('_curve', $curve);
@@ -515,7 +615,12 @@ sub cmdMuteChannel {
 	}
 
 	my $channel = lc($raw);
-	$cprefs->set('muteChannel', $channel);
+	my (undef, $ok) = $cprefs->set('muteChannel', $channel);
+	if (!$ok) {
+		$log->error("Failed to save muteChannel '$channel'");
+		$request->setStatusBadParams();
+		return;
+	}
 	applyBalance($client);
 
 	$request->addResult('_channel', $channel);
@@ -540,7 +645,12 @@ sub cmdNudge {
 	my $current = clamp_balance($cprefs->get('balance'));
 	my $new_val = clamp_balance($current + $delta);
 
-	$cprefs->set('balance', $new_val);
+	my (undef, $ok) = $cprefs->set('balance', $new_val);
+	if (!$ok) {
+		$log->error("Failed to save balance '$new_val'");
+		$request->setStatusBadParams();
+		return;
+	}
 	applyBalance($client);
 
 	$request->addResult('_balance', $new_val);
@@ -574,6 +684,13 @@ sub jiveMenu {
 		};
 	}
 	else {
+		if ($state->{bridge_player}) {
+			push @items, {
+				text => _str($client, 'PLUGIN_SQUEEZEBALANCE_BRIDGE_WARN'),
+				type => 'text',
+			};
+		}
+
 		if (!$state->{digital_volume_control} && !$state->{allow_fixed_volume}) {
 			push @items, {
 				text => _str($client, 'PLUGIN_SQUEEZEBALANCE_FIXED_VOL_WARN'),

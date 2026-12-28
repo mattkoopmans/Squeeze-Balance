@@ -34,12 +34,16 @@
 
 [% IF !sb_supported %]
 	<div class="sb-banner">[% "PLUGIN_SQUEEZEBALANCE_UNSUPPORTED" | string | html %]</div>
-[% ELSIF sb_fixed_volume && !prefs.pref_allowFixedVolume %]
-	<div class="sb-banner">[% "PLUGIN_SQUEEZEBALANCE_FIXED_VOL_WARN" | string | html %]</div>
+[% ELSE %]
+	[% IF sb_bridge_player %]
+		<div class="sb-banner">[% "PLUGIN_SQUEEZEBALANCE_BRIDGE_WARN" | string | html %]</div>
+	[% END %]
+	[% IF sb_fixed_volume && !prefs.pref_allowFixedVolume %]
+		<div class="sb-banner">[% "PLUGIN_SQUEEZEBALANCE_FIXED_VOL_WARN" | string | html %]</div>
+	[% END %]
 [% END %]
 
 [% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_ENABLED" desc="PLUGIN_SQUEEZEBALANCE_ENABLED_DESC" %]
-	<input type="hidden" name="pref_enabled" value="0" />
 	<input type="checkbox" class="stdedit" name="pref_enabled" id="pref_enabled" value="1" [% IF prefs.pref_enabled %]checked="checked"[% END %] />
 	<label for="pref_enabled">[% "PLUGIN_SQUEEZEBALANCE_ENABLE" | string | html %]</label>
 [% END %]
@@ -95,14 +99,23 @@
 [% END %]
 
 [% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED" desc="PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED_DESC" %]
-	<input type="hidden" name="pref_allowFixedVolume" value="0" />
 	<input type="checkbox" class="stdedit" name="pref_allowFixedVolume" id="pref_allowFixedVolume" value="1" [% IF prefs.pref_allowFixedVolume %]checked="checked"[% END %] />
 	<label for="pref_allowFixedVolume">[% "PLUGIN_SQUEEZEBALANCE_ALLOW_FIXED_LABEL" | string | html %]</label>
+[% END %]
+
+[% WRAPPER setting title="PLUGIN_SQUEEZEBALANCE_DIAGNOSTICS" desc="" %]
+	<div class="sb-readout" style="font-size:0.9em;">
+		Model: <strong>[% sb_state.player_model_name || sb_state.player_model | html %]</strong>
+		([% sb_state.player_model | html %], [% sb_state.player_class | html %])<br />
+		Volume control: <strong>[% sb_fixed_volume ? 'Fixed 100% (dvc=0)' : 'Digital (dvc=1)' %]</strong><br />
+		Last <code>audg</code>: <span id="sb_diag_audg">[% sb_state.last_audg | html %]</span>
+	</div>
 [% END %]
 
 <script type="text/javascript">
 (function() {
 	var playerId = "[% playerid | html %]";
+	var rpcUrl = "[% webroot || '/' %]jsonrpc.js" || '/jsonrpc.js';
 	var supported = [% sb_supported ? 'true' : 'false' %];
 	var rangeEl = document.getElementById('sb_range');
 	var numEl = document.getElementById('pref_balance');
@@ -116,6 +129,7 @@
 	var rightDbEl = document.getElementById('sb_right_db');
 	var leftPctEl = document.getElementById('sb_left_pct');
 	var rightPctEl = document.getElementById('sb_right_pct');
+	var diagAudgEl = document.getElementById('sb_diag_audg');
 	var timer = null;
 
 	function clampBalance(v) {
@@ -181,25 +195,63 @@
 		if (rightPctEl) rightPctEl.textContent = String(Math.round(mult[1] * 100));
 	}
 
-	function sendLive(bal) {
+	function refreshStatus() {
+		if (!supported || !playerId || !diagAudgEl || !window.fetch) return;
+		var payload = {
+			id: 2,
+			method: 'slim.request',
+			params: [playerId, ['squeezebalance', 'status']]
+		};
+		fetch(rpcUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload)
+		}).then(function(resp) {
+			return resp.ok ? resp.json() : null;
+		}).then(function(data) {
+			if (data && data.result && data.result.last_audg) {
+				diagAudgEl.textContent = data.result.last_audg;
+			}
+		}).catch(function() {});
+	}
+
+	function sendRpc(cmd) {
 		if (!supported || !playerId || !liveEl || !liveEl.checked || !window.fetch) return;
 		if (timer) clearTimeout(timer);
 		timer = setTimeout(function() {
 			var payload = {
 				id: 1,
 				method: 'slim.request',
-				params: [playerId, ['squeezebalance', 'balance', String(bal)]]
+				params: [playerId, cmd]
 			};
-			fetch('/jsonrpc.js', {
+			fetch(rpcUrl, {
 				method: 'POST',
+				credentials: 'same-origin',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify(payload)
 			}).then(function(resp) {
-				if (statusEl) statusEl.textContent = resp.ok ? '' : 'Preview failed';
+				if (!resp.ok) {
+					if (statusEl) statusEl.textContent = 'Preview failed (HTTP ' + resp.status + ')';
+					return null;
+				}
+				return resp.json();
+			}).then(function(data) {
+				if (!data) return;
+				if (data.error) {
+					if (statusEl) statusEl.textContent = 'Preview error: ' + (data.error.message || data.error);
+				} else {
+					if (statusEl) statusEl.textContent = '';
+					refreshStatus();
+				}
 			}).catch(function() {
 				if (statusEl) statusEl.textContent = 'Preview unavailable';
 			});
 		}, 60);
+	}
+
+	function sendLive(bal) {
+		sendRpc(['squeezebalance', 'balance', String(bal)]);
 	}
 
 	function setBalance(val, live) {
@@ -218,9 +270,15 @@
 		numEl.addEventListener('input', function() { setBalance(numEl.value, true); });
 		numEl.addEventListener('change', function() { setBalance(numEl.value, true); });
 	}
-	if (curveEl) curveEl.addEventListener('change', function() { updateReadout(clampBalance(numEl.value)); });
+	if (curveEl) curveEl.addEventListener('change', function() {
+		updateReadout(clampBalance(numEl.value));
+		sendRpc(['squeezebalance', 'curve', curveEl.value]);
+	});
 	if (maxDbEl) maxDbEl.addEventListener('input', function() { updateReadout(clampBalance(numEl.value)); });
-	if (muteEl) muteEl.addEventListener('change', function() { updateReadout(clampBalance(numEl.value)); });
+	if (muteEl) muteEl.addEventListener('change', function() {
+		updateReadout(clampBalance(numEl.value));
+		sendRpc(['squeezebalance', 'mutechannel', muteEl.value]);
+	});
 
 	var buttons = document.querySelectorAll('[data-sb-set],[data-sb-nudge]');
 	for (var i = 0; i < buttons.length; i++) {
